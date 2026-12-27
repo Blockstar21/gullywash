@@ -1,0 +1,3 @@
+// pictures of the course: node tools/shots.mjs name '{"s":10}' ...   (Q=high|mid|low, W, H)
+import { serve, open } from './browser.mjs'; const s = await serve('.'), A = process.argv.slice(2), { b, p } = await open(`http://127.0.0.1:${s.port}/tools/world.html?q=${process.env.Q || 'high'}${process.env.NOBODY ? '&nobody=1' : ''}`, { w: +process.env.W || 960, h: +process.env.H || 540 }); await p.waitForFunction(() => window.ready, null, { timeout: 90000 });
+for (let i = 0; i < A.length; i += 2) { const t = Date.now(), n = await p.evaluate(o => window.look(o), JSON.parse(A[i + 1])); await p.screenshot({ path: `/root/shots/${A[i]}.png` }); console.log(A[i], n.join(' '), Date.now() - t + 'ms'); } await b.close(); s.close();

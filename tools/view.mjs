@@ -1,0 +1,3 @@
+// pictures of models: node tools/view.mjs name '["juniper"]' '{"from":[..]}' ...
+import { serve, open } from './browser.mjs'; const s = await serve('.'), A = process.argv.slice(2), { b, p } = await open(`http://127.0.0.1:${s.port}/tools/view.html`, { w: +process.env.W || 1280, h: +process.env.H || 720 }); await p.waitForFunction(() => window.ready, null, { timeout: 60000 });
+for (let i = 0; i < A.length; i += 3) { const t = Date.now(), n = await p.evaluate(([a, o]) => window.show(a, o), [JSON.parse(A[i + 1]), JSON.parse(A[i + 2])]); await p.screenshot({ path: `/root/shots/${A[i]}.png` }); console.log(A[i], n, Date.now() - t); } await b.close(); s.close();

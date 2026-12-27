@@ -1,0 +1,4 @@
+#!/bin/sh
+# many computer-only races at every speed, then each driver's average place: sh tools/fair.sh
+cd "$(dirname "$0")/.."; d=$(mktemp -d); for s in breeze gust gale; do for q in 1 2 3 4; do node tools/sim.mjs $s 4 $q > "$d/$s-$q.txt" 2>&1 & done; done; wait
+node -e "const fs=require('fs'),d=process.argv[1],P={};for(const f of fs.readdirSync(d)){const t=fs.readFileSync(d+'/'+f,'utf8');if(/NaN|rescue/.test(t))console.log(f,'has a rescue or a bad number');const l=t.split('\n').find(l=>l.startsWith('PLACES'));if(!l){console.log('bad',f);continue}for(const [k,v] of Object.entries(JSON.parse(l.slice(7))))(P[k]||=[]).push(...v)}const m=v=>v.reduce((x,y)=>x+y)/v.length;for(const [k,v] of Object.entries(P).sort((a,b)=>m(a[1])-m(b[1])))console.log(k,m(v).toFixed(1),v.filter(x=>x===1).length,'wins of',v.length)" "$d"

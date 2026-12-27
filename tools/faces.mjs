@@ -1,0 +1,2 @@
+import { serve, open } from './browser.mjs'; const s = await serve('.'), { b, p } = await open(`http://127.0.0.1:${s.port}/tools/view.html`, { w: 420, h: 420 }); await p.waitForFunction(() => window.ready, null, { timeout: 60000 }); const ids = (process.argv[2] || 'juniper,dex,suki,gus,mabel,roz').split(','), face = process.argv[3] || 'calm';
+for (const i of ids) { await p.evaluate(([i, f]) => window.show([i], { from: [.45, 1.18, .75], at: [0, 1.10, -.36], fov: 20, face: f }), [i, face]); await p.screenshot({ path: `/root/shots/f-${i}.png` }); } await b.close(); s.close();
