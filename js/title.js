@@ -3,6 +3,6 @@
 export const TITLE = 'Gullywash';
 export const SAVE_ID = 'gullywash-kart-one';
 export const VERSION = 1;
-// The public address for the Share button. While LIVE is false the button stays hidden.
-const SITE = 'https://blockstar21.github.io/gullywash/', LIVE = false;
+// The public address for the Share button. LIVE turns the button on.
+const SITE = 'https://blockstar21.github.io/gullywash/', LIVE = true;
 export const LINK = LIVE ? SITE : '';
