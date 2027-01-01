@@ -1,6 +1,6 @@
 // Light, air and surfaces shared by everything on screen: sun, haze, deep water, caustics, noise, film color.
 import * as T from '../lib/three.module.min.js';
-import { vnoise, fbm, clamp, smooth } from './util.js';
+import { vnoise, fbm, clamp, smooth } from './util.js'; import { LITE, L, dressLite } from './lite.js';
 export { T };
 const tex = (S, f, o = {}) => { const d = new Uint8Array(S * S * 4); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const c = f(i / S, j / S), k = (j * S + i) * 4; for (let q = 0; q < 4; q++) d[k + q] = clamp(Math.round((c[q] ?? 1) * 255), 0, 255); } const t = new T.DataTexture(d, S, S); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = o.aniso || 4; if (o.srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t; };
 // noise that tiles: four copies blended across the edges
@@ -17,7 +17,7 @@ export const U = {
   gTime: { value: 0 }, gSun: { value: SUN }, gSunCol: { value: new T.Color(1, .80, .56) }, gNoise: { value: null }, gCaus: { value: null }, gSea: { value: 0 }, gHaze: { value: new T.Color(.62, .70, .80) }, gGlow: { value: new T.Color(1.15, .74, .42) },
   gDeep: { value: new T.Color(.016, .115, .145) }, gDens: { value: .00105 }, gWet: { value: 0 }, gRim: { value: 1 }, gLow: { value: 0 }
 };
-export function prepare() { U.gNoise.value = noiseTex(); U.gCaus.value = causticTex(); }
+export function prepare() { U.gNoise.value = noiseTex(); U.gCaus.value = causticTex(); if (LITE.on) for (const k of ['gTime', 'gWet', 'gNoise', 'gCaus', 'gSea']) L[k] = U[k]; }
 const GLOB = `uniform float gTime,gSea,gDens,gWet,gRim,gLow; uniform vec3 gSun,gSunCol,gHaze,gGlow,gDeep; uniform sampler2D gNoise,gCaus;`;
 export const FOG = `
 vec3 airAt(vec3 dir){ float s=max(dot(dir,gSun),0.); float up=clamp(dir.y*1.6+.12,0.,1.); vec3 c=mix(gHaze,vec3(.30,.47,.74),up*.55); return c+gGlow*(pow(s,6.)*.34+pow(s,60.)*.5); }
@@ -56,6 +56,7 @@ let keyN = 0;
 // Wrap a three material with the shared light and any extra shader pieces.
 // o: {vh,vb,vn,fh,color,rough,normal,emit,light,uniforms}
 export function dress(m, o = {}) {
+  if (LITE.on) { const q = dressLite({ side: m.side, transparent: m.transparent, depthWrite: m.depthWrite, ...o, key: o.key || 'x' + (++keyN) }); m.dispose(); return q; }
   const key = 'k' + (o.key || ++keyN); m.fog = true;
   const pre = s => {
     Object.assign(s.uniforms, U, o.uniforms || {}); let v = s.vertexShader, f = s.fragmentShader; const std = f.includes('#include <lights_fragment_end>');

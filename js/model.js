@@ -1,7 +1,7 @@
 // Loads the sculpted karts and drivers, paints them, and moves their joints.
 import { T, dress, U } from './look.js';
 import { clamp, damp, lerp } from './util.js';
-import { byId } from './cast.js';
+import { byId } from './cast.js'; import { LITE } from './lite.js';
 const TY = { i16: Int16Array, i8: Int8Array, u8: Uint8Array, u16: Uint16Array, u32: Uint32Array }, bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
 export const BASE = new URL('../assets/', import.meta.url).href;
 const cache = new Map(), get = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };
@@ -25,6 +25,15 @@ const KART = { key: 'kart', vh: `attribute vec4 aM; flat varying vec4 vM; varyin
   normal: `if(kKind==5.){ } if(hB>0.) normal=bumpN(normal,-vViewPosition,hB,1.);`,
   emit: `if(kKind==6.){ bool rd=vC.g<.5; totalEmissiveRadiance+= rd? vec3(1.6,.10,.03)*(.35+uBrake*2.2) : vec3(1.0,.82,.5)*(.5+uGlow*2.6); }`,
   light: `{ float ao=vC.a; reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=mix(ao,1.,.15); reflectedLight.directDiffuse*=.45+.55*ao; float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.); if(kKind<3.5&&kKind>.5) { reflectedLight.indirectSpecular+=fr*vec3(.32,.40,.52)*ao*.75; } reflectedLight.indirectDiffuse+=fr*gRim*vec3(.30,.36,.44)*diffuseColor.rgb*ao; }` };
+
+// karts for a headset: shine worked out at the corners, one look at the noise for wear and grain
+KART.lite = { lkey: 'kart', vn: KART.vn, vh: KART.vh.replace('varying vec3 vL;', 'varying vec3 vL; uniform float uDirt; varying float vLow;'), vb: KART.vb, ve: `float kd=floor(aM.z*255.+.5); ao=aC.a; rough=aM.x; metal=aM.y; if(kd==4.) rough=.26; if(kd==5.) rough=.9; if(kd==7.) rough=.8; if(kd==1.||kd==2.) rough*=.9; vLow=smoothstep(.42,.12,position.y)*uDirt;`,
+  fh: `flat varying vec4 vM; varying vec4 vC; varying vec3 vL; varying vec2 vQ; varying float vLow; uniform vec3 uC1,uC2,uC3; uniform float uGlow,uBrake;`,
+  color: `float kKind=floor(vM.z*255.+.5); vec3 kc=vC.rgb*vC.rgb; if(kKind==1.) kc=uC1; else if(kKind==2.) kc=uC2; else if(kKind==3.) kc=uC3; vec2 nq=kKind==4.?vec2(vL.x*9.+floor(vL.x*13.)*.37,vL.z*.7+vL.y*.5):kKind==7.?vec2(vQ.x*9.,vQ.y*5.):vL.xz*1.9+vL.y; vec4 nz=texture2D(gNoise,nq);
+    if(kKind==4.){ float board=vL.x*13.; kc=mix(vec3(.17,.055,.018),vec3(.56,.245,.09),nz.a*.95+nz.g*.15)*(.86+.28*hsh(vec2(floor(board),3.))); kc=mix(kc,vec3(.75,.62,.38),(1.-smoothstep(0.,.045,.5-abs(fract(board)-.5)))*smoothstep(.42,.5,vL.y)); if(vL.y<.335) kc=uC1; }
+    else if(kKind==7.){ float p=(vQ.x*.5+.5)*6.; kc=mod(floor(p),2.)<.5?uC1:uC2; kc*=.86+.25*nz.g; kc*=1.-.38*smoothstep(.47,.5,abs(fract(p)-.5)); if(vQ.y>.84) kc=mix(kc,uC3,.85); } else kc*=.88+.24*nz.g;
+    if(kKind!=5.) kc=mix(kc,vec3(.30,.235,.16),vLow*smoothstep(.35,.7,nz.r)*.55); diffuseColor.rgb=kc;`,
+  emit: `if(kKind==6.) totalEmissiveRadiance+=vC.g<.5?vec3(1.6,.10,.03)*(.35+uBrake*2.2):vec3(1.,.82,.5)*(.5+uGlow*2.6);` };
 const kartGeo = async st => get('kart:' + st, async () => { const j = await json(BASE + 'karts/' + st + '.json'), buf = bytes(j.b64), lods = j.lods.map(l => { const g = new T.BufferGeometry(), A = (n, to, sz = l.a[n][3], norm = true) => { const [o, len, ty, pad] = l.a[n]; g.setAttribute(to, new T.BufferAttribute(new TY[ty](buf, o, len), pad, norm)); void sz; }; A('p', 'pq'); A('n', 'normal'); A('c', 'aC'); A('uv', 'uv'); g.setAttribute('aM', new T.BufferAttribute(new Uint8Array(buf, l.a.m[0], l.a.m[1]), 4, true)); // whole positions, so shadows and shaders both read plain metres
       const [o, len] = l.a.p, q = new Int16Array(buf, o, len), f = new Float32Array(l.n * 3); for (let i = 0; i < l.n; i++) for (let e = 0; e < 3; e++) f[i * 3 + e] = q[i * 4 + e] / 32767 * 2.4; g.deleteAttribute('pq'); g.setAttribute('position', new T.BufferAttribute(f, 3)); const uq = g.attributes.uv, uf = new Float32Array(l.n * 2); for (let i = 0; i < l.n * 2; i++) uf[i] = uq.array[i] / 32767 * 2; g.setAttribute('uv', new T.BufferAttribute(uf, 2)); g.setIndex(new T.BufferAttribute(new TY[l.a.I[2]](buf, l.a.I[0], l.a.I[1]), 1)); g.boundingSphere = new T.Sphere(new T.Vector3(0, .8, 0), 2.6); return g; }); return { lods, meta: j.meta }; });
 export class KartModel {
@@ -32,7 +41,7 @@ export class KartModel {
     k.u = { uKt: { value: new T.Vector4() }, uKw: { value: new T.Vector4(0, 0, 0, 0) }, uDim: { value: uD }, uC1: { value: col(C.kart[0]) }, uC2: { value: col(C.kart[1]) }, uC3: { value: col(C.kart[2]) }, uGlow: { value: 0 }, uDirt: { value: .5 }, uBrake: { value: 0 } };
     const m = dress(new T.MeshStandardMaterial({ side: T.DoubleSide, envMapIntensity: 1 }), { ...KART, uniforms: k.u }); k.mat = m; const dm = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); dm.onBeforeCompile = s => { Object.assign(s.uniforms, k.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + KART.vh.replace('flat varying vec4 vM; varying vec4 vC; varying vec3 vL; varying vec2 vQ; attribute vec4 aC;', '')).replace('#include <begin_vertex>', 'prt=floor(aM.w*255.+.5); vec3 transformed=joint(position,false);'); }; dm.customProgramCacheKey = () => 'kartdepth';
     k.lod = G.lods.map((g, i) => { const q = new T.Mesh(g, m); q.castShadow = i < 2; q.receiveShadow = true; q.customDepthMaterial = dm; q.visible = i === 0; k.group.add(q); return q; }); k.spinF = 0; k.spinR = 0; k.wing = 0; k.propA = 0; return k; }
-  level(n) { this.lod.forEach((m, i) => { m.visible = i === n; }); }
+  level(n) { this.lod.forEach((m, i) => { m.visible = i === n; }); if (this.seat) this.seat.visible = n === 9; }
   paint(id) { const C = byId[id]; this.u.uC1.value.set(C.kart[0]); this.u.uC2.value.set(C.kart[1]); this.u.uC3.value.set(C.kart[2]); }
   // s: {v, steer, wing(0/1), wet(0/1), brake, bounce}
   move(dt, s) { const D = this.meta.dim; this.spinF = (this.spinF + s.v * dt / D.front.r) % 6.28318; this.spinR = (this.spinR + (s.v + (s.slip || 0)) * dt / D.rear.r) % 6.28318; this.wing = damp(this.wing, s.wing ? 1 : 0, s.wing ? 9 : 7, dt); this.wet = damp(this.wet || 0, s.wet ? 1 : 0, 6, dt); this.propA = (this.propA + (s.wet ? 26 : 2) * dt) % 6.28318; this.turn = damp(this.turn || 0, s.steer, 12, dt); this.u.uKt.value.set(this.spinF, this.spinR, -this.turn * .42, this.helm(this.turn)); this.u.uKw.value.set(this.wing, this.propA, this.wet, s.bounce || 0); this.u.uBrake.value = damp(this.u.uBrake.value, s.brake ? 1 : 0, 14, dt); this.u.uGlow.value = damp(this.u.uGlow.value, s.wet || s.lamp ? 1 : 0, 3, dt); }
@@ -65,6 +74,10 @@ const MAN = { vh: `attribute vec4 aK; attribute vec3 aR; attribute vec4 aT; flat
   light: `{ float ao=vS.x; vec3 V=normalize(vViewPosition); float nv=clamp(dot(normal,V),0.,1.), fr=pow(1.-nv,3.); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao; reflectedLight.directDiffuse*=.4+.6*ao;
     if(vK==0.||vK==1.){ vec3 L=normalize((viewMatrix*vec4(gSun,0.)).xyz); float nl=dot(normal,L); float wrap=clamp((nl+.45)/1.45,0.,1.)-clamp(nl,0.,1.); reflectedLight.directDiffuse+=diffuseColor.rgb*gSunCol*vec3(1.,.50,.36)*wrap*.34*ao; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.26,.27,.30)*(.55+.45*nv)*ao; float th=pow(clamp(dot(V,-L),0.,1.),3.); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.25,.12)*th*fr*.5; }
     reflectedLight.indirectDiffuse+=fr*gRim*(diffuseColor.rgb*.6+.03)*vec3(.42,.52,.66)*ao; if(vK==5.||vK==10.){ vec3 L=normalize((viewMatrix*vec4(gSun,0.)).xyz); float s=pow(clamp(1.-abs(dot(normalize(L+V),normalize(vec3(0.,1.,.2)))),0.,1.),6.); reflectedLight.directSpecular+=diffuseColor.rgb*gSunCol*s*.5*ao; } if(vK==8.) reflectedLight.indirectSpecular*=1.6; }` };
+
+// drivers for a headset: the same suit, patches and faces, without the weave and the soft skin sums
+const MANC = MAN.color.replace(/float fb=.*?big=[^;]*;/, 'vec4 nz=texture2D(gNoise,su*(vK==2.||vK==3.?9.:5.)); float fb=nz.g, wv=nz.g*.6+nz.a*.4, big=.5;').replace(/texture2D\(gNoise,[^;]*?\)\.([rgba])/g, 'nz.$1').replace('textureGrad(tHair,q,dFdx(vU2)*.5,dFdy(vU2)*.5)', 'texture2D(tHair,q)');
+MAN.lite = { lkey: 'man', vh: MAN.vh, vb: MAN.vb, ve: `ao=aK.y; rough=vK==6.||vK==8.?.1:vK==9.?.35:.72; if(vK==0.||vK==1.) skin=1.; ao=max(ao,.12);`, fh: MAN.fh, color: MANC };
 const BN = ['hips', 'spine', 'neck', 'head', 'L.sh', 'L.el', 'L.wr', 'R.sh', 'R.el', 'R.wr'], PAR = [-1, 0, 1, 2, 1, 4, 5, 1, 7, 8];
 const manPics = id => get('pics:' + id, async () => { const [face, hair] = await Promise.all([pic(BASE + 'drivers/' + id + '.webp'), pic(BASE + 'drivers/' + id + '-hair.png')]); hair.wrapS = hair.wrapT = T.ClampToEdgeWrapping; return { face, hair }; });
 const manGeo = (id, hi) => get('man:' + id + hi, async () => { const j = await json(BASE + 'drivers/' + id + (hi ? '' : '-lo') + '.json'); const buf = bytes(j.b64), M = j.meta;
@@ -77,7 +90,7 @@ export class Driver {
     m.group = new T.Group(); m.group.add(m.bones[0]); m.bones[0].updateMatrixWorld(true); m.skel = new T.Skeleton(m.bones); m.u = { tFace: { value: D.face }, tHair: { value: D.hair }, uC1: { value: new T.Color(C.suit[0]) }, uC2: { value: new T.Color(C.suit[1]) }, uC3: { value: new T.Color(C.suit[2]) }, uHairC: { value: new T.Color('#2a1a12') }, uNo: { value: C.no }, uEye: { value: new T.Vector4() }, uCut: { value: 9 }, uEL: { value: new V3(...D.M.eye.find(p => p[0] < 0)) }, uER: { value: new V3(...D.M.eye.find(p => p[0] >= 0)) } };
     m.mat = dress(new T.MeshStandardMaterial({ side: T.DoubleSide }), { key: 'man', ...MAN, uniforms: m.u }); m.lod = D.geos.map((g, i) => { if (i < top || !g) return null; const s = new T.SkinnedMesh(g, m.mat); s.bind(m.skel, new T.Matrix4()); s.castShadow = i < 2; s.receiveShadow = true; s.frustumCulled = false; s.visible = i === top; m.group.add(s); return s; }); m.top = top;
     m.st = { lean: 0, look: 0, nod: 0, cheer: 0, brace: 0, blink: 0, next: 1 + Math.random() * 3, mouth: 0, smile: .2, frown: 0, t: Math.random() * 9, ex: 0, ey: 0, recoil: 0 }; return m; }
-  level(n) { n = Math.max(n, this.top); this.lod.forEach((m, i) => { if (m) m.visible = i === n; }); this.now = n; }
+  level(n) { if (n >= 0) n = Math.max(n, this.top); this.lod.forEach((m, i) => { if (m) m.visible = i === n; }); if (this.seat) this.seat.visible = n === 9; this.now = n; } // -1: drawn with the others, 9: seen from inside
   wrists(helm, out) { for (const s of [0, 1]) { const r = this.rest[s ? 9 : 6]; q0.setFromAxisAngle(WN, helm); out[s] ||= { p: new V3(), q: new Q() }; out[s].p.copy(r).sub(WC).applyQuaternion(q0).add(WC); out[s].q.copy(q0); } return out; }
   // o: {helm, lean, look, nod, cheer, face, reach:[{p,q}|null,...]}
   pose(dt, o) { const S = this.st, B = this.bones; S.t += dt; S.lean = damp(S.lean, o.lean || 0, 8, dt); S.look = damp(S.look, o.look || 0, 7, dt); S.nod = damp(S.nod, o.nod || 0, 9, dt); S.cheer = damp(S.cheer, o.cheer || 0, 6, dt); S.crouch = damp(S.crouch || 0, o.crouch || 0, 7, dt); const br = Math.sin(S.t * 1.7) * .008;
@@ -90,4 +103,4 @@ export class Driver {
     S.next -= dt; if (S.next < 0) S.next = 1.5 + Math.random() * 3.5; const bl = S.next < .14 ? Math.sin((.14 - S.next) / .14 * Math.PI) : 0, F = o.face || 'calm', T0 = F === 'joy' ? [.5, 1, 0] : F === 'shock' ? [.95, 0, .5] : F === 'grit' ? [.12, .1, .9] : [0, .5, 0]; S.mouth = damp(S.mouth, T0[0], 9, dt); S.smile = damp(S.smile, T0[1], 7, dt); S.frown = damp(S.frown, T0[2], 8, dt); const I = this.lod[0]?.morphTargetInfluences; if (I) { I[0] = clamp(Math.max(bl, S.smile * .22), 0, 1); I[1] = S.mouth; I[2] = S.smile; I[3] = S.frown; } this.u.uEye.value.set(clamp((o.look || 0) * .35 + (o.eye || 0), -.45, .45), 0, 0, 0); }
 }
 const E = new T.Euler(), M1 = new T.Matrix4(), q3 = new Q(), qh = new Q(), f = new V3(), g = new V3();
-export { WC, WN, lerp };
+export { WC, WN, lerp, KART, MAN };

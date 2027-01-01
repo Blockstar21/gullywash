@@ -18,6 +18,7 @@ An original kart racer for phone, computer, controller and VR headset. Plain ES 
 | `js/world.js`, `js/props.js`, `js/look.js`, `js/stage.js` | harbor, props, light and water, drawing |
 | `js/model.js` | karts and drivers, joints, faces |
 | `js/ui.js`, `js/hud.js`, `css/style.css` | menus and race display (menus are lists, shared by page and headset) |
+| `js/lite.js`, `js/pack.js`, `assets/lite/` | the light picture for headsets: painted tiles, light worked out per corner, one still sun shadow, scenery joined in blocks, rivals drawn together |
 | `js/input.js`, `js/vr.js`, `js/audio.js`, `js/save.js` | controls, headset, sound, progress |
 
 ## Adding later
@@ -32,6 +33,15 @@ An original kart racer for phone, computer, controller and VR headset. Plain ES 
 - `sh tools/fair.sh`: 48 computer races at all speeds; looks for stuck karts and unfair drivers.
 - `node tools/play.mjs tools/controls.mjs` (and with `TOUCH=1`): keys, touch, controller, and that nothing drives itself.
 - `sh tools/xr.sh`: the headset code in a pretend headset. Both eyes must be drawn. Run it before every push that touches drawing. In a headset never call `setRenderTarget(null)`: it blacks out both eyes.
+
+## Headsets
+
+- The target is the original Quest at 72 frames a second. `headset()` in `js/lite.js` picks the setting: 1 for the original Quest, 2 for later headsets, 0 for phones and computers, which never use the light picture. Force it with `?hs=1`, `?hs=2` or `?hs=0`.
+- `TAG=name sh tools/headset.sh` prints what a frame costs at eleven spots and saves pictures (`MODEL='Quest 3'` for the later setting). On the original Quest setting, both eyes together stay near 175 draws and 490K triangles or less, and no shader may be built once a race has started.
+- The seat stays still: no road rattle or landing squash on the kart you sit in, because your head does not feel it.
+- `MODEL=Quest sh tools/xr.sh` runs the headset checks as the original Quest.
+- `node tools/bake-lite.mjs` paints the tiles again after a change to a road or prop pattern.
+- All of this is checked in a pretend headset only. Real frame rate needs a real headset.
 
 ## Rules
 - `SAVE_ID` in `js/title.js` must never change.
