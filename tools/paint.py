@@ -213,8 +213,17 @@ def L_num():  # racing numbers, one to a driver in the order of cast.js; then th
     from PIL import ImageDraw, ImageFont; import re as _r; K = 4; Z = D; B = Image.new('L', (D * K, D * K), 0); b = ImageDraw.Draw(B); nos = _r.findall(r" no: (\d+)", open('js/cast.js').read())
     for i, t in enumerate(nos[:16]): cx, cy = Z * (i % 4) + Z / 2, Z * (i // 4) + Z / 2; ft = ImageFont.truetype(FONT, int(Z * (.72 if len(t) > 1 else .86))); b.text((cx, cy), t, font=ft, fill=255, anchor='mm')
     g = np.asarray(B.resize((D, D), Image.LANCZOS), F) / 255; n = noise(D, 302, 2, 20, 1); return 1 + n * 0, g, n * 0, n * 0
-LAYERS = ['soft', 'board', 'timber', 'rock', 'brick', 'shingle', 'leaf', 'moss', 'frond', 'bark', 'coral', 'grass', 'dirt', 'wood', 'leather', 'cloth', 'tread', 'scuff', 'stucco', 'glove', 'dial', 'num']
-RELIEF = dict(leaf=.05, grass=.05, moss=.04, rock=.11, bark=.10, board=.12, shingle=.10, tread=.16, leather=.16, cloth=.17, scuff=0, wood=.1)
+def L_scale():  # reptile hide: rows of plump scales, small ones between, dark creases
+    wx = noise(D, 304, 2, 14, 1.2) * 4; d1, e, i, ox, oy = [warp(np.asarray(q, F), wx, np.roll(wx, 99, 0)) if k != 2 else warp(np.asarray(q, F), np.round(wx), np.round(np.roll(wx, 99, 0))).round().astype(int) for k, q in enumerate(cells(D, 13, 301, .8, 17))]; rd = sm(.62, .30, d1); d2, e2, j, _, _ = cells(D, 46, 302, .9); n = noise(D, 303, 6, 200, .8); p = np.sqrt(sm(.0, .42, e)) * (.45 + .55 * rd); q = sm(.0, .3, e2); kl = sm(.10, .0, np.abs(ox) * .8) * sm(.5, .1, d1); m = (.52 + .52 * p + .20 * (hsh(i) - .5) + .07 * q * p) * (1 + .07 * n); return m, p, p * 13 + q * 1.8 + kl * 3 + n * .8, -.16 * p + .06
+def L_fur():  # short thick coat lying down along v, in clumps
+    w = noise(D, 311, 2, 9, 1.2) * 9; c = warp(noise(D, 312, 5, 46, .7, ay=4.5), w, w * 0); a = warp(noise(D, 313, 30, 260, .5, ay=9.), w, w * 0); b = warp(noise(D, 314, 60, 500, .3, ay=11.), w, w * 0); u, v = grid(D); h = c * 1.0 + a * .75 + b * .35; m = .98 + .17 * c + .15 * a + .08 * b; return m, sm(-1.5, 1.5, h), h * 2.6, .10 + 0 * m
+def L_feather():  # small overlapping feathers, tips toward +v: each with a shaft and fine barbs
+    N, M = 9, 12; u, v = grid(D); Y = v * M; h = np.zeros((D, D), F) - 9; m = np.zeros((D, D), F)
+    for k in range(0, 3):
+        r = np.floor(Y).astype(int) - k; fy = (Y - r) / 2.1; X = u * N + (r % 2) * .5; c = np.floor(X).astype(int) % N; fx = X % 1 - .5; idn = (r % M) * N + c; fx = fx + (hsh(idn, 3) - .5) * .12; wd = .56 * np.sqrt(np.clip(1 - np.clip((fy - .42) / .58, 0, 1) ** 2.0, 0, 1)); on = (np.abs(fx) < wd) & (fy < 1) & (fy >= 0); tt = np.clip(np.abs(fx) / np.maximum(wd, .05), 0, 1); barb = np.sin((fy * 1.0 - np.abs(fx) * .9) * 150 + hsh(idn, 4) * 6); sh = sm(.035, .012, np.abs(fx)); hh = fy * 7 + (1 - tt ** 2) * 3.2 + sh * 1.6 + barb * .28; mm = .80 + .24 * sm(.35, 1, fy) - .10 * tt ** 3 + .07 * sh + .035 * barb + .10 * (hsh(idn, 5) - .5); mm = mm * (1 - .28 * sm(.90, 1.0, tt) * sm(.3, .6, fy)); h = np.where(on, hh, h); m = np.where(on, mm, m)
+    wx, wy = noise(D, 322, 2, 12, 1.1) * 5, noise(D, 323, 2, 12, 1.1) * 5; m = warp(m, wx, wy); h = warp(h, wx, wy); n = noise(D, 321, 4, 120, .9); return np.maximum(m, .5) * (1 + .03 * n), sm(0, 8, h), h * 1.1, .08 + 0 * m
+LAYERS = ['soft', 'board', 'timber', 'rock', 'brick', 'shingle', 'leaf', 'moss', 'frond', 'bark', 'coral', 'grass', 'dirt', 'wood', 'leather', 'cloth', 'tread', 'scuff', 'stucco', 'glove', 'dial', 'num', 'scale', 'fur', 'feather']
+RELIEF = dict(scale=.07, fur=.10, feather=.10, leaf=.05, grass=.05, moss=.04, rock=.11, bark=.10, board=.12, shingle=.10, tread=.16, leather=.16, cloth=.17, scuff=0, wood=.1)
 def main(want):
     for n, f in ROADS.items():
         if want and n not in want: continue

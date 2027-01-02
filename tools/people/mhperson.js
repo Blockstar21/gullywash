@@ -579,4 +579,4 @@ export function mhSync(P, f) {
   // the body's other meshes share the same skeleton, so the clothes and hair follow with no extra work
 }
 const _v = new THREE.Vector3();
-export { garmentSpecs, makeHairPiece, hairExtras, makeShoes, headProfile };
+export { hairDataTex, garmentSpecs, makeHairPiece, hairExtras, makeShoes, headProfile };
