@@ -325,13 +325,14 @@ function makeHairPiece(o, B, info, style, hex, opt = {}) {
     if (y > capY) return { m: 0, r, y, edgeDist: -1 };
     return { m, r, y, edgeDist }; };
   // shell grid
+  let rTop = 0; for (let i = 0; i < 24; i++) rTop += rad(i / 24 * Math.PI * 2, 1.2) / 24;
   const pos = [], uv = [], col = [], idx = [], NAs = 72, NEs = 36, grid = [];
   for (let j = 0; j <= NEs; j++) { const el = e0 + 0.1 + (e1 - (e0 + 0.1)) * (j / NEs); grid.push([]);
     for (let i = 0; i <= NAs; i++) { const az = -Math.PI + (i / NAs) * Math.PI * 2, h = hairAt(az, Math.min(el, 1.565));
-      if (h.edgeDist < -0.012) { grid[j].push(-1); continue; }
+      if (h.edgeDist < -0.034) { grid[j].push(-1); continue; }
       const back = sm(1.7, 2.6, Math.abs(az)), wide = S.bald ? 0.018 : 0, fade = sm(-0.012 - back * 0.01, 0.004 + back * 0.012 + wide, h.edgeDist), prof = S.long ? 0.6 + 0.4 * sm(0.0, 0.9, el) : 0.3 + 0.7 * sm(0.15, 1.0, el), th = (S.edge + (S.th - S.edge) * sm(0.0, 0.035, h.edgeDist)) * prof * (opt.underHelmet ? 0.4 : 1);
       const lump = hairNoise(az * (S.curly ? 7 : 3.2) + 11, el * (S.curly ? 7 : 3.2), o.seed || 1) * 2 - 1, fine = hairNoise(az * 16, el * 16, (o.seed || 1) + 5) * 2 - 1;
-      const d = dirOf(az, Math.min(el, 1.565)), r = h.r + 0.0015 + th * Math.max(0.15, fade) * (1 + lump * (S.curly ? 0.45 : 0.32) + fine * (S.curly ? 0.25 : 0.1));
+      const pole = 1 - sm(1.05, 1.5, el), d = dirOf(az, Math.min(el, 1.565)), r = h.r * pole + rTop * (1 - pole) + 0.0015 + th * Math.max(0.15, fade) * (1 + pole * lump * (S.curly ? 0.45 : 0.32) + pole * fine * (S.curly ? 0.25 : 0.1));
       const p0 = C.clone().addScaledVector(d, r);
       // gravity: thicker hair settles slightly down the sides and back
       if (!S.sleek) p0.y -= th * 0.25 * (1 - d.y);

@@ -30,6 +30,8 @@ An original kart racer for phone, computer, controller and VR headset. Plain ES 
 `tools/` needs `npm i three meshoptimizer playwright-core @sparticuz/chromium @napi-rs/canvas`.
 `bake-drivers.mjs [id]`, `bake-karts.mjs`, `bake-props.mjs`, `ui.mjs` (portraits, item pictures), `icons.mjs`, `share.mjs`.
 `python3 tools/paint.py [name...]` (numpy, Pillow) paints `assets/tex/`: a road name or a tile name paints just that one, no name paints all. It leaves `m-*.webp` files behind, the single tiles the stack is put together from; they are not needed by the game. Tile order is `LAYERS` in `js/lite.js`, the same as in `paint.py`. Never work out a slope from a noise pattern on screen (`dFdx` of a height): it covers everything in dots. Use a painted slope and `tilt()`.
+`tools/face.js` presses each driver's resting expression into the head and paints skin, brows, stubble and eyes for that head (settings per driver in `tools/looks.js`); `tools/glove.js` builds the gloves closed round the rim. `-s.webp` faces are the small ones for headsets and rivals.
+`tools/hands.mjs` takes pictures of the driver's hands in the headset: straight, full left, full right, reaching, holding.
 `TAG=name node tools/play.mjs tools/spots.mjs` takes pictures of the headset spots as a phone or computer shows them.
 
 ## Checks

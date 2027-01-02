@@ -100,8 +100,11 @@ def L_soft():  n = noise(D, 101, 2, 40, 1); f = noise(D, 102, 30, 500, .4); retu
 def L_board():  # lapped boards under old paint
     u, v = grid(D); N = 7; Y = v * N; r = np.floor(Y).astype(int); fy = Y % 1; R = rng(111); g = noise(D, 111, 4, 400, .7, ax=10.); g = np.stack([np.roll(g[y], int(R.integers(D)) * 0 + int(y / D * N) * 377) for y in range(D)]); lap = sm(0, .05, fy) ; sh = .42 + .58 * sm(0, .10, fy); chip = sm(1.55, 1.9, noise(D, 112, 5, 90, .7, ax=2.2) + .6 * (1 - sm(0, .12, fy))); m = (.97 + .08 * (R.random(N)[r] - .5) + .05 * g + .05 * noise(D, 113, 2, 20, 1)) * sh; m = m * (1 - .28 * chip); return m, 1 - chip, (1 - fy) * 9 * lap + g * .5 - chip * 1.1, .04 * g + .12 * chip
 def L_timber(): g = noise(D, 121, 3, 300, .85, ax=8.); g2 = noise(D, 122, 20, 512, .4, ax=14.); cr = sm(1.3, 2.3, noise(D, 123, 5, 180, .7, ax=16.)); return (1 + .2 * g + .13 * g2) * (1 - .55 * cr), 1 - cr, g * 1.6 + g2 * .9 - cr * 5, .05 * g2
-def L_rock():
-    a = noise(D, 131, 2, 300, 1.25); b = np.abs(noise(D, 132, 2, 120, 1.15)); c = np.abs(noise(D, 133, 5, 300, 1)); lay = noise(D, 134, 2, 60, .9, ay=.34) ; h = a * 7 + (1 - np.exp(-b * 2.2)) * 11 + (1 - np.exp(-c * 3)) * 3 + lay * 3; cr = 1 - sm(0, .10, b); return np.clip(.94 + .16 * a + .08 * lay - .42 * cr + .1 * noise(D, 135, 60, 512, .2), .25, 1.7) * np.clip(1 + (h - blur(h, 14)) * .045, .6, 1.3), 1 - cr, h, .05 * a
+def L_rock():  # broken stone: big tilted faces, smaller ones on them, beds running level, deep cracks where blocks part
+    def faces(n, my, seed, wob):
+        d, e, k, ox, oy = cells(D, n, seed, .95, my); y, x = np.mgrid[0:D, 0:D]; wx, wy = noise(D, seed + 1, 2, 40, 1.1) * wob, noise(D, seed + 2, 2, 40, 1.1) * wob; yi, xi = (y + wy).astype(int) % D, (x + wx).astype(int) % D; e, k, ox, oy = e[yi, xi], k[yi, xi], ox[yi, xi], oy[yi, xi]; a = hsh(k, seed) * 6.283; q = .35 + .65 * hsh(k, seed + 3); return (np.cos(a) * ox + np.sin(a) * oy * 1.3) * q + (hsh(k, seed + 4) - .5) * .7, e, k, np.cos(a + 2.4) * q
+    f1, e1, k1, s1 = faces(4, 7, 131, 9); f2, e2, k2, s2 = faces(10, 16, 141, 6); f3, e3, k3, s3 = faces(25, 36, 151, 3); n = noise(D, 135, 8, 400, .9); bed = noise(D, 134, 2, 60, .9, ax=5.); h = f1 * 46 + f2 * 17 + f3 * 5 + n * 1.3 + bed * 2.2; c1 = 1 - sm(.0, .075, e1 + n * .008); c2 = (1 - sm(0, .07, e2 + n * .01)) * sm(.35, .7, hsh(k2, 5)); h = h - c1 * 16 - c2 * 6
+    m = (1.0 + .30 * s1 + .24 * s2 + .10 * s3 + .14 * (hsh(k1, 7) - .5) + .12 * (hsh(k2, 8) - .5) + .07 * n + .09 * bed + .05 * noise(D, 136, 60, 512, .2)) * (1 - .55 * c1) * (1 - .26 * c2) * np.clip(1 + (h - blur(h, 16)) * .022, .55, 1.28); return np.clip(m, .18, 1.7), 1 - np.maximum(c1, c2), h, .05 * n
 def L_brick():
     ex, ey, i, fx, fy, w, hh = bonded(D, 8, 24, seed=141, wob=.001); n = noise(D, 141, 4, 200, .8); e = rounded(ex + n, ey + n, 6); inn = sm(1.5, 4, e); t = hsh(i, 1); return mix(1.5 + .1 * n, (.72 + .5 * t) * (1 + .13 * n), inn), inn, inn * 5 + (hsh(i, 2) - .5) * 2 * inn + n * .6, n * .04
 def L_shingle():
@@ -124,7 +127,26 @@ def leaves(S, n, seed, ln, wd, curl=.25, twig=14, fill=1.0):
         # a soft shadow on what lies under it
         sd = (t > -.1) & (t < 1.1) & (np.abs(v) < prof + 5) & ~on; m[i0:i1, j0:j1][sd] *= .80; m[i0:i1, j0:j1][on] = lite[on]; al[i0:i1, j0:j1][on] = 1; h[i0:i1, j0:j1][on] = (z * 6 + (1 - s * s) * 2.5)[on]
     return m, al, h
-def L_leaf(): m, a, h = leaves(D, 1500, 161, .072, .40, twig=26); return m, a, h, h * 0
+def L_leaf():  # fine twigs with leaves set along them and daylight between: one whole cluster, so a crown has no big flat leaves
+    R = rng(161); S = D; m = np.ones((S, S), F) * .8; al = np.zeros((S, S), F); h = al.copy(); Y, X = np.mgrid[0:S, 0:S].astype(F); c = S / 2; todo = []
+    def dot(x, y, w, z): i0, i1, j0, j1 = [int(np.clip(t, 0, S)) for t in (y - w - 1, y + w + 2, x - w - 1, x + w + 2)]; on = np.hypot(X[i0:i1, j0:j1] - x, Y[i0:i1, j0:j1] - y) < w; al[i0:i1, j0:j1][on] = 1; m[i0:i1, j0:j1][on] = .5; h[i0:i1, j0:j1][on] = z
+    def twig(x, y, a, L, w, lev, z):
+        n = int(L / 6); bend = (R.random() - .5) * 1.6 / max(n, 1)
+        for q in range(n):
+            t = q / n; a += bend + (R.random() - .5) * .07; x += np.cos(a) * 6; y += np.sin(a) * 6; dot(x, y, w * (1 - .6 * t), z); dot(x - np.cos(a) * 3, y - np.sin(a) * 3, w * (1 - .6 * t), z)
+            if lev == 0 and q % 11 == 7 and t < .85: twig(x, y, a + (.75 + .5 * R.random()) * (1 if R.random() < .5 else -1), L * (.30 + .25 * R.random()), w * .6, 1, z + .1)
+            if q % 3 == 2 and (lev or t > .04): sd = 1 if (q // 3) % 2 else -1; todo.append((x, y, a + sd * (.55 + .5 * R.random()), S * (.030 + .016 * R.random()), z + R.random() * .5))
+        todo.append((x, y, a, S * .04, z + .5))
+    N = 24
+    for t in range(N):
+        a = (t + R.random() * .8) / N * 6.283; r0 = S * (.02 + .10 * R.random()); twig(c + np.cos(a) * r0, c + np.sin(a) * r0, a + (R.random() - .5) * .5, S * (.17 + .23 * R.random() ** .8), 3.0, 0, R.random())
+    todo.sort(key=lambda q: q[4])
+    for x, y, a, L, z in todo:
+        x0, y0 = x + np.cos(a) * L * .55, y + np.sin(a) * L * .55; W = L * (.34 + .10 * R.random()); b = int(L * .7) + 3; i0, i1, j0, j1 = [int(np.clip(t, 0, S)) for t in (y0 - b, y0 + b, x0 - b, x0 + b)]
+        if i1 <= i0 or j1 <= j0 or min(x0, y0) < L * .6 or max(x0, y0) > S - L * .6: continue
+        cu = (R.random() - .5) * .6; dx = X[i0:i1, j0:j1] - x0; dy = Y[i0:i1, j0:j1] - y0; u = dx * np.cos(a) + dy * np.sin(a); v = -dx * np.sin(a) + dy * np.cos(a) - cu * u * u / L; t = u / L + .5; prof = W * .5 * np.sin(np.clip(t, 0, 1) ** .8 * np.pi) ** .75; on = (t > 0) & (t < 1) & (np.abs(v) < prof); sv = v / np.maximum(prof, 1); side = 1 if R.random() < .5 else -1
+        lite = (.66 + .40 * min(z / 1.5, 1) + .26 * R.random()) * (1 + .15 * sv * side) * (1 - .16 * np.exp(-np.abs(v) / 1.6)) * (.90 + .14 * t); sh = (t > -.08) & (t < 1.1) & (np.abs(v) < prof + 4) & ~on; m[i0:i1, j0:j1][sh] *= .80; m[i0:i1, j0:j1][on] = lite[on]; al[i0:i1, j0:j1][on] = 1; h[i0:i1, j0:j1][on] = (z * 4 + (1 - sv * sv) * 2.5)[on]
+    print('leaf cover', al.mean()); return m, al, h, h * 0
 def L_moss():
     u, v = grid(D); R = rng(171); a = np.zeros((D, D), F); m = a + .7; h = a.copy(); Y, X = np.mgrid[0:D, 0:D].astype(F); ys = np.arange(D)
     for q in range(150): x = D * (.5 + (R.random() + R.random() - 1) * .46); L = D * (.35 + .62 * R.random() * (1 - abs(x / D - .5) * 1.2)); ph = R.random() * 6.3; amp = 6 + 12 * R.random(); z = R.random(); w0 = 3.5 + 5 * R.random(); px = x + np.sin(ys / D * 9 + ph) * amp + np.sin(ys / D * 31 + ph * 3) * amp * .3 + (x - D / 2) * .12 * np.sin(ys / D * 3.1); W = w0 * (1 - np.clip(ys / L, 0, 1) ** 2); W = np.where(ys < L, W, 0) * (1 + .2 * np.sin(ys * .06 + ph)); on = np.abs(X - px[:, None]) < W[:, None]; m = np.where(on, (.55 + .75 * z) * (1 - .25 * np.abs(X - px[:, None]) / np.maximum(W[:, None], .1)), m); h = np.where(on, z * 4, h); a = np.where(on, 1, a)
