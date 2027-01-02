@@ -18,7 +18,8 @@ An original kart racer for phone, computer, controller and VR headset. Plain ES 
 | `js/world.js`, `js/props.js`, `js/look.js`, `js/stage.js` | harbor, props, light and water, drawing |
 | `js/model.js` | karts and drivers, joints, faces |
 | `js/ui.js`, `js/hud.js`, `css/style.css` | menus and race display (menus are lists, shared by page and headset) |
-| `js/lite.js`, `js/pack.js`, `assets/lite/` | the light picture for headsets: painted tiles, light worked out per corner, one still sun shadow, scenery joined in blocks, rivals drawn together |
+| `assets/tex/` | every painted surface: road pictures laid in metres, and one stack of small tiles (wood, leather, cloth, tread, bark, leaves, brick...) that karts, drivers and scenery share |
+| `js/lite.js`, `js/pack.js` | the light picture for headsets: the same painted tiles with their light painted in, light worked out per corner, one still sun shadow, scenery joined in blocks, rivals drawn together |
 | `js/input.js`, `js/vr.js`, `js/audio.js`, `js/save.js` | controls, headset, sound, progress |
 
 ## Adding later
@@ -28,6 +29,8 @@ An original kart racer for phone, computer, controller and VR headset. Plain ES 
 ## Making the art again
 `tools/` needs `npm i three meshoptimizer playwright-core @sparticuz/chromium @napi-rs/canvas`.
 `bake-drivers.mjs [id]`, `bake-karts.mjs`, `bake-props.mjs`, `ui.mjs` (portraits, item pictures), `icons.mjs`, `share.mjs`.
+`python3 tools/paint.py [name...]` (numpy, Pillow) paints `assets/tex/`: a road name or a tile name paints just that one, no name paints all. It leaves `m-*.webp` files behind, the single tiles the stack is put together from; they are not needed by the game. Tile order is `LAYERS` in `js/lite.js`, the same as in `paint.py`. Never work out a slope from a noise pattern on screen (`dFdx` of a height): it covers everything in dots. Use a painted slope and `tilt()`.
+`TAG=name node tools/play.mjs tools/spots.mjs` takes pictures of the headset spots as a phone or computer shows them.
 
 ## Checks
 - `sh tools/fair.sh`: 48 computer races at all speeds; looks for stuck karts and unfair drivers.
@@ -40,7 +43,6 @@ An original kart racer for phone, computer, controller and VR headset. Plain ES 
 - `TAG=name sh tools/headset.sh` prints what a frame costs at eleven spots and saves pictures (`MODEL='Quest 3'` for the later setting). On the original Quest setting, both eyes together stay near 175 draws and 490K triangles or less, and no shader may be built once a race has started.
 - The seat stays still: no road rattle or landing squash on the kart you sit in, because your head does not feel it.
 - `MODEL=Quest sh tools/xr.sh` runs the headset checks as the original Quest.
-- `node tools/bake-lite.mjs` paints the tiles again after a change to a road or prop pattern.
 - All of this is checked in a pretend headset only. Real frame rate needs a real headset.
 
 ## Rules

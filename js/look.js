@@ -47,7 +47,13 @@ export const FILM = `vec3 film(vec3 c){ c*=1.02; mat3 a=mat3(.59719,.07600,.0284
 T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', FILM + '\nvec3 CustomToneMapping( vec3 color ) { return film(color*toneMappingExposure); }');
 export const FN = `
 float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-vec3 bumpN(vec3 n, vec3 p, float h, float k){ k*=1./(1.+dot(p,p)*.0011); vec3 dx=dFdx(p),dy=dFdy(p); float hx=dFdx(h),hy=dFdy(h); vec3 r1=cross(dy,n),r2=cross(n,dx); float det=dot(dx,r1); vec3 g=sign(det)*(hx*r1+hy*r2); return normalize(abs(det)*n-g*k+n*1e-9); }
+uniform highp sampler2DArray tAt;
+// one of the painted material tiles: lightness, mask, slope x, slope y
+vec4 tl(float l, vec2 q){ return texture(tAt,vec3(q,l)); }
+// lean the surface by a painted slope: smooth, because only the map's own directions are measured on screen
+vec3 tilt(vec3 N, vec3 p, vec2 q, vec2 m){ vec3 a=dFdx(p), b=dFdy(p); vec2 s=dFdx(q), t=dFdy(q); vec3 r1=cross(b,N), r0=cross(N,a), X=r1*s.x+r0*t.x, Y=r1*s.y+r0*t.y; float d=max(dot(X,X),dot(Y,Y)); float k=d<=0.?0.:inversesqrt(d); return normalize(X*(m.x*k)+Y*(m.y*k)+N); }
+// keeps leaves from thinning out with distance
+float cover(float a, vec2 q){ float l=log2(max(length(dFdx(q)),length(dFdy(q)))*512.+1e-5); return a*(1.+max(0.,l)*.24); }
 `;
 // sunlight that reaches a spot: cloud shade above, moving caustics and fading color below the sea
 const LIT = `{ float dp=gSea-vAir.y; if(dp>0.){ vec2 q=vAir.xz+gSun.xz/gSun.y*dp; vec2 a=q*.105+vec2(gTime*.035,gTime*.021), b=q*.083-vec2(gTime*.027,-gTime*.03); float c=min(texture2D(gCaus,a).r,texture2D(gCaus,b).r); reflectedLight.directDiffuse*=(.42+c*4.6*exp(-dp*.045))*exp(-dp*vec3(.075,.022,.018)); reflectedLight.directSpecular*=exp(-dp*vec3(.12,.05,.045)); reflectedLight.indirectDiffuse*=exp(-dp*vec3(.05,.012,.010))*vec3(.8,1.05,1.05); } else { float cl=smoothstep(.36,.66,texture2D(gNoise,(vAir.xz+gSun.xz/gSun.y*(70.-vAir.y))*.0011+gTime*.0006).r); reflectedLight.directDiffuse*=mix(1.,.60,cl*.7); } }`;
@@ -59,7 +65,7 @@ export function dress(m, o = {}) {
   if (LITE.on) { const q = dressLite({ side: m.side, transparent: m.transparent, depthWrite: m.depthWrite, ...o, key: o.key || 'x' + (++keyN) }); m.dispose(); return q; }
   const key = 'k' + (o.key || ++keyN); m.fog = true;
   const pre = s => {
-    Object.assign(s.uniforms, U, o.uniforms || {}); let v = s.vertexShader, f = s.fragmentShader; const std = f.includes('#include <lights_fragment_end>');
+    Object.assign(s.uniforms, U, { tAt: L.tAt }, o.uniforms || {}); let v = s.vertexShader, f = s.fragmentShader; const std = f.includes('#include <lights_fragment_end>');
     if (o.vh) v = v.replace('#include <common>', '#include <common>\n' + GLOB + '\n' + o.vh); if (o.vn) v = v.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + o.vn); if (o.vb) v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + o.vb); if (o.ve) v = v.replace('#include <fog_vertex>', '#include <fog_vertex>\n' + o.ve);
     f = f.replace('#include <fog_pars_fragment>', '').replace('#include <common>', '#include <common>\n#include <fog_pars_fragment>\n' + FN + (o.fh || ''));
     if (o.color) f = f.replace('#include <color_fragment>', '#include <color_fragment>\n' + o.color); if (o.rough) f = f.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + o.rough); if (o.normal) f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + o.normal); if (o.emit) f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + o.emit);
@@ -72,9 +78,9 @@ export const std = (p, o) => dress(new T.MeshStandardMaterial(p), o);
 export function sky() {
   const m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: U, vertexShader: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }`,
     fragmentShader: `varying vec3 vD; ${GLOB} vec3 dome(vec3 d){ float y=max(d.y,0.), s=max(dot(d,gSun),0.); vec3 zen=vec3(.095,.25,.56), mid=vec3(.33,.53,.80), hor=vec3(.86,.80,.74); vec3 c=mix(mid,zen,smoothstep(.12,.75,y)); c=mix(hor,c,smoothstep(-.02,.26,y)); c=mix(c,vec3(1.25,.80,.46),pow(s,5.)*.42*(1.-y*.6)); c+=vec3(1.5,1.0,.55)*pow(s,90.)*.8+vec3(60.,46.,30.)*smoothstep(.99955,.9998,s); return c; }
-    float cl(vec2 p){ return texture2D(gNoise,p).r*.62+texture2D(gNoise,p*2.7+.31).r*.26+texture2D(gNoise,p*7.1+.77).g*.12; }
+    float cl(vec2 p){ vec2 w=(texture2D(gNoise,p*1.7+.2).rg-.5)*.055; p+=w; return texture2D(gNoise,p).r*.50+texture2D(gNoise,p*2.9+.31).r*.27+texture2D(gNoise,p*8.3+.77).r*.15+texture2D(gNoise,p*23.+.13).r*.08; }
     ${FOG}
-    void main(){ vec3 d=normalize(vD); vec3 c=dome(d); if(cameraPosition.y<gSea){ c=air(vec3(0.),cameraPosition+d*vec3(1.,min(1.,0.),1.)*260.); } else if(d.y>.012){ vec2 p=d.xz/(d.y+.10)*.052+gTime*.00022; float a=cl(p); float n=smoothstep(.50,.72,a); float a2=cl(p+gSun.xz*.012); float lit=clamp((a-a2)*7.+.62,0.,1.); vec3 cc=mix(vec3(.52,.56,.68),vec3(1.32,1.10,.90),lit)+vec3(1.3,.8,.45)*pow(max(dot(d,gSun),0.),14.)*(1.-n)*.9; float k=n*smoothstep(.012,.16,d.y); c=mix(c,cc,k*.9); vec2 w=d.xz/(d.y+.22)*.09; float ci=smoothstep(.5,.85,texture2D(gNoise,vec2(w.x*.5+w.y*.2,w.y*2.2)+gTime*.0001).a)*smoothstep(.1,.4,d.y); c=mix(c,vec3(1.1,1.02,.98),ci*.35); } if(gWet>0.) c=mix(c,vec3(.30,.35,.40),gWet*.7); gl_FragColor=vec4(c,1.);
+    void main(){ vec3 d=normalize(vD); vec3 c=dome(d); if(cameraPosition.y<gSea){ c=air(vec3(0.),cameraPosition+d*vec3(1.,min(1.,0.),1.)*260.); } else if(d.y>.012){ vec2 p=d.xz/(d.y+.14)*.072+gTime*.00022; float a=cl(p); float n=smoothstep(.535,.64,a); float th=smoothstep(.55,.80,a); float a2=cl(p+gSun.xz*.016); float lit=clamp((a-a2)*9.+.74-th*.42,0.,1.); vec3 cc=mix(vec3(.50,.55,.68),vec3(1.36,1.17,.98),lit)+vec3(1.3,.8,.45)*pow(max(dot(d,gSun),0.),14.)*(1.-th)*.9; cc=mix(vec3(.98,.90,.84),cc,smoothstep(.03,.34,d.y)); float k=n*smoothstep(.012,.10,d.y)*(1.-.35*smoothstep(.55,1.,d.y)); c=mix(c,cc,k*.95); vec2 w=d.xz/(d.y+.35)*.11; float ci=smoothstep(.50,.80,texture2D(gNoise,w*1.3+.4).r)*texture2D(gNoise,vec2(w.x*4.+w.y*2.,w.y*6.)).r*smoothstep(.25,.6,d.y); c=mix(c,vec3(1.05,1.02,1.02),ci*.22*(1.-k)); } if(gWet>0.) c=mix(c,vec3(.30,.35,.40),gWet*.7); gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     }` });

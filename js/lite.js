@@ -1,26 +1,15 @@
 // The headset's own way of drawing. A Quest has two eyes to fill 72 times a second with a phone's chip, so here the light is
-// worked out at the corners of every shape, surfaces come from ready-painted tiles (assets/lite, made by tools/bake-lite.mjs),
+// worked out at the corners of every shape, surfaces come from ready-painted tiles (assets/tex, painted by tools/paint.py),
 // and everything that stands still shares one sun shadow, drawn once.
 //   LITE.on 0: the full picture (phones, computers)   1: the first Quest   2: later headsets
 export const LITE = { on: 0 };
-// road tiles: kd as in world.js, W half width the tile was painted for, X half width it covers, L metres before it repeats
-export const ROAD = { brick: { kd: 1, W: 7.2, X: 10.2, L: 16 }, shell: { kd: 2, W: 6.7, X: 10.2, L: 20 }, stone: { kd: 3, W: 6, X: 9.2, L: 20 }, copper: { kd: 4, W: 5.6, X: 6.3, L: 16, relief: 2 }, planks: { kd: 5, W: 6.8, X: 10.2, L: 16 }, sand: { kd: 6, W: 8, X: 12, L: 20 }, seabed: { kd: 7, W: 6.8, X: 10.2, L: 20 }, boards: { kd: 8, W: 2.7, X: 3, L: 12 } };
-// prop tiles: m is how much lighter or darker than the painted color, al is 0 where there is a hole; su, sv repeats per metre (or per uv unit)
-export const LAYERS = {
-  soft: { su: .2325, sv: .2325, glsl: 'm=.78+.24*n2.g+.2*n1.r;' },
-  board: { su: .56, sv: .56, glsl: 'float y=q.y*10., f=fract(y); m=(.92+.14*n1.r+.06*n2.a)*(.60+.40*smoothstep(0.,.16,f));' },
-  timber: { su: .5, sv: .5, glsl: 'float g=texture2D(gNoise,vec2(q.x*3.,q.y)).a, g2=texture2D(gNoise,vec2(q.x*9.,q.y*2.)).a; m=.52+.55*g+.38*g2;' },
-  rock: { su: .21, sv: .21, glsl: 'float cr=1.-smoothstep(0.,.10,n1.b); hB=n1.r*.09+n2.g*.035-cr*.05; vec2 dh=vec2(dFdx(hB),dFdy(hB))*1024./4.8; m=(.58+.65*n1.r+.25*n2.g)*(1.-.45*cr)*(1.-clamp(dot(dh,vec2(-.6,.6)),-.35,.35));' },
-  brick: { su: .525, sv: .5, glsl: 'vec2 b=q*vec2(8.,24.); float r=floor(b.y); b.x+=mod(r,2.)*.5; vec2 f=fract(b); float id=hsh(vec2(mod(floor(b.x),8.),r)); float e=smoothstep(0.,.05,f.x)*smoothstep(1.,.95,f.x)*smoothstep(0.,.12,f.y)*smoothstep(1.,.88,f.y); m=mix(1.55,.66+.62*id,e)*(.8+.35*n2.g);' },
-  shingle: { su: .2, sv: .2, glsl: 'vec2 b=q*vec2(16.,18.); float r=floor(b.y); b.x+=mod(r,2.)*.5; vec2 f=fract(b); float id=hsh(vec2(mod(floor(b.x),16.),r)); float e=smoothstep(.0,.07,f.x)*smoothstep(1.,.93,f.x)*smoothstep(0.,.10,f.y); m=(.56+.6*id+.12*n2.g)*(.45+.55*e)*(1.05-.2*f.y);' },
-  leaf: { su: 1, sv: 1, clamp: 1, glsl: `vec2 k=q*2., ce=floor(k); k=fract(k); float l=0., id=ce.x*3.+ce.y*7.+4.; for(int i=0;i<7;i++){ float f=float(i); vec2 c=vec2(hsh(vec2(f,id)),hsh(vec2(id,f+7.)))*.62+.19; float a=hsh(vec2(f+3.,id+1.))*6.28; vec2 p=k-c; p=mat2(cos(a),-sin(a),sin(a),cos(a))*p; float w=.088*(1.-pow(abs(p.y)/.21,2.)); if(abs(p.x)<w&&abs(p.y)<.21) l=max(l,1.-abs(p.x)/.09*.5); } al=step(.3,l)*step(length(q-.5),.5); m=al>.5?(.62+.6*l):1.0; m*=.85+.3*n1.r;` },
-  moss: { su: 1, sv: 1, glsl: 'float s=texture2D(gNoise,vec2(q.x*2.,q.y*.22)).a, s2=texture2D(gNoise,vec2(q.x*4.,q.y*.35+.3)).a; float edge=abs(q.x-.5)*2.; float len=.15+.85*texture2D(gNoise,vec2(q.x,.5)).r*1.25; al=(s*.6+s2*.5<.42+edge*.32+smoothstep(1.-len,1.-len-.25,q.y)*.5)?0.:1.; m=.55+.8*s2;' },
-  frond: { su: 1, sv: 1, clamp: 1, glsl: 'float a=abs(fract(q.x*26.)-.5), gap=smoothstep(.35,1.,q.y)*.36+.04; al=(a>.5-gap*.95&&q.y>.34)?0.:1.; m=.62+.8*(.5-a);' },
-  bark: { su: .7, sv: .35, glsl: 'vec4 b=texture2D(gNoise,vec2(q.x,q.y)), b2=texture2D(gNoise,vec2(q.x*2.,q.y)+.4); float pl=smoothstep(.03,.24,b.b); m=.42+.75*pl*(.7+.5*b2.g);' },
-  coral: { su: .5, sv: .5, glsl: 'm=.58+.8*n2.r+.25*n2.b;' }
-};
+// road tiles: w and l are the metres one picture covers (tools/paint.py prints them)
+export const ROAD = { brick: { w: 2.4, l: 2.4 }, stone: { w: 2.8, l: 2.8 }, walk: { w: 2.6, l: 2.6 }, shell: { w: 3.2, l: 3.2 }, planks: { w: 3.4, l: 3.4 }, sand: { w: 4, l: 4 }, seabed: { w: 4, l: 4 }, copper: { w: 4.2, l: 4 } };
+// the stack of small material tiles, in the order tools/paint.py lays them; su, sv: repeats per metre (or per uv unit)
+export const LAYERS = { soft: { su: .3, sv: .3 }, board: { su: .85, sv: .85 }, timber: { su: .8, sv: .8 }, rock: { su: .27, sv: .27 }, brick: { su: .57, sv: .55 }, shingle: { su: .30, sv: .30 }, leaf: { su: 2, sv: 2 }, moss: { su: 1, sv: 1 }, frond: { su: 1, sv: 1 }, bark: { su: .7, sv: .55 }, coral: { su: .5, sv: .5 }, grass: { su: .5, sv: .5 }, dirt: { su: .5, sv: .5 }, wood: { su: 1, sv: 1 }, leather: { su: 1, sv: 1 }, cloth: { su: 1, sv: 1 }, tread: { su: 1, sv: 1 }, scuff: { su: 1, sv: 1 }, stucco: { su: .45, sv: .45 }, glove: { su: 1, sv: 1 }, dial: { su: 1, sv: 1 }, num: { su: 1, sv: 1 } };
+export const LN = Object.keys(LAYERS), ly = n => LN.indexOf(n) + '.', LAY = Object.fromEntries(LN.map((n, i) => [n, i + '.']));
 import * as T from '../lib/three.module.min.js';
-const V3 = T.Vector3, BASE = new URL('../assets/lite/', import.meta.url).href, f3 = (a, k = 1) => 'vec3(' + a.map(v => (v * k).toFixed(5)).join(',') + ')', SUNV = new V3(-.52, .50, .69).normalize(), SUN3 = f3(SUNV.toArray());
+const V3 = T.Vector3, BASE = new URL('../assets/tex/', import.meta.url).href, f3 = (a, k = 1) => 'vec3(' + a.map(v => (v * k).toFixed(5)).join(',') + ')', SUNV = new V3(-.52, .50, .69).normalize(), SUN3 = f3(SUNV.toArray());
 // shared by every light material: the sun's shadow picture, the painted tiles, and the clock
 export const L = { tSun: { value: null }, uSM: { value: new T.Matrix4() }, tAt: { value: null }, tSky: { value: null }, gTime: null, gWet: null, gNoise: null, gCaus: null, gSea: null };
 const SKYC = f3([.62, .70, .80]), GLOW = f3([1.15, .74, .42]);
@@ -48,11 +37,11 @@ void main(){ float ao=1., rough=.8, metal=0., through=0., skin=0.;
   mat3 iv=transpose(mat3(viewMatrix)); vAir=cameraPosition+iv*mvPosition.xyz; vec3 lN=normalize(iv*transformedNormal), lV=normalize(cameraPosition-vAir); ${q.flip === false ? '' : 'if(dot(lN,lV)<-.25) lN=-lN;'}\n{ ${q.ve || ''} }
   float nl=dot(lN,gSun); if(through>0.) nl=mix(nl,.45+.55*nl,.6); nl=max(nl,0.); vec3 sun=vec3(1.27,1.02,.71)*nl*(.4+.6*ao), am=mix(vec3(.30,.25,.19),mix(vec3(.50,.50,.52),vec3(.44,.52,.66),lN.y*.5+.5),smoothstep(-.9,.35,lN.y))*.86*ao, ad=vec3(0.);
   vec3 R=reflect(-lV,lN); float nv=clamp(dot(lN,lV),0.,1.), fr=1.-nv; fr*=fr*fr; float g=1.-rough; vec3 rf=refl(R)*ao; float sp=pow(max(dot(R,gSun),0.),mix(6.,160.,g*g))*mix(.12,3.2,g*g);
-  am=mix(am,rf*.82,metal); sun=mix(sun,vec3(1.,.8,.56)*sp*1.3,metal); ad+=rf*(1.-metal)*(.04+.5*fr)*g*g; float spa=sp*(1.-metal)*(.05+.3*g); am+=fr*vec3(.12,.15,.19)*ao;
+  am=mix(am,(mix(vec3(dot(rf,vec3(.34))),rf,.3)*.95+.04)*vec3(1.1,1.,.88),metal); sun=mix(sun,vec3(1.,.8,.56)*sp*1.3,metal); ad+=rf*(1.-metal)*(.04+.5*fr)*g*g; float spa=sp*(1.-metal)*(.05+.3*g); am+=fr*vec3(.12,.15,.19)*ao;
   if(through>0.){ float b=dot(lV,-gSun)*.5+.5; am+=vec3(1.25,.96,.31)*b*b*b*through*1.1*ao; } if(skin>0.) am+=vec3(.24,.17,.15)*ao+vec3(1.,.5,.3)*clamp((dot(lN,gSun)+.45)/1.45,0.,1.)*.2*ao;
   float dp=-vAir.y; if(dp>0.){ sun*=exp(-dp*vec3(.075,.022,.018)); am*=exp(-dp*vec3(.05,.012,.010))*vec3(.8,1.05,1.05); spa*=exp(-dp*.1); }
   vec3 tr,ad2; airV(vAir,tr,ad2); lAm=am*tr; lSu=sun*tr; lAd=vec4(ad*tr+ad2,spa*tr.g); lSh=(uSM*vec4(vAir+lN*.22,1.)).xyz; }`,
-    fragmentShader: `${GV}\n${VARY}\nuniform highp sampler2DShadow tSun; ${q.at ? 'uniform highp sampler2DArray tAt;' : ''}\n${hash}\n${FILMV}\n#define bumpN(n,p,h,k) n\n${q.fh || ''}
+    fragmentShader: `${GV}\n${VARY}\nuniform highp sampler2DShadow tSun; ${q.at ? 'uniform highp sampler2DArray tAt; vec2 tl(float l, vec2 q){ return texture(tAt,vec3(q,l)).rg; } float cover(float a, vec2 q){ float l=log2(max(length(dFdx(q)),length(dFdy(q)))*512.+1e-5); return a*(1.+max(0.,l)*.24); }' : ''}\n${hash}\n${FILMV}\n${q.fh || ''}
 float sunAt(){ vec3 s=lSh; if(s.x<0.||s.x>1.||s.y<0.||s.y>1.) return 1.; return texture(tSun,vec3(s.xy,s.z-.0011)); }
 void main(){ vec4 diffuseColor=vec4(1.); float roughnessFactor=.8, metalnessFactor=0.; vec3 totalEmissiveRadiance=vec3(0.); ${q.color || ''}\n${q.emit || ''}
   float sh=sunAt(); ${q.caustic ? 'if(vAir.y<0.){ vec2 cq=vAir.xz+gSun.xz/gSun.y*-vAir.y; float ca=textureLod(gCaus,cq*.095+vec2(gTime*.03,gTime*.02),1.).r*textureLod(gCaus,cq*.083-vec2(gTime*.027,-gTime*.03),1.).r; sh*=.5+ca*11.*exp(vAir.y*.045); }' : ''}
@@ -61,13 +50,19 @@ void main(){ vec4 diffuseColor=vec4(1.); float roughnessFactor=.8, metalnessFact
 }
 // ---------------------------------------------------------------- painted tiles
 const img = u => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('missing ' + u)); i.src = u; });
-export const tiles = {};
-export async function loadTiles() {
-  const ks = Object.keys(ROAD), ims = await Promise.all([...ks.map(k => img(BASE + 'road-' + k + '.webp')), img(BASE + 'props.webp')]);
-  ks.forEach((k, i) => { const t = tiles[k] = new T.Texture(ims[i]); t.colorSpace = T.SRGBColorSpace; t.wrapT = T.RepeatWrapping; t.wrapS = T.ClampToEdgeWrapping; t.anisotropy = LITE.on > 1 ? 8 : 4; t.needsUpdate = true; });
-  const P = ims[ks.length], n = P.height / 512, c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d', { willReadFrequently: true }), d = new Uint8Array(512 * 512 * 2 * n); for (let l = 0; l < n; l++) { x.drawImage(P, 0, l * 512, 1024, 512, 0, 0, 1024, 512); const s = x.getImageData(0, 0, 1024, 512).data; for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) { const o = (l * 262144 + (511 - j) * 512 + i) * 2, a = (j * 1024 + i) * 4; d[o] = s[a]; d[o + 1] = s[a + 2048]; } }
-  const t = new T.DataArrayTexture(d, 512, 512, n); t.format = T.RGFormat; t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = LITE.on > 1 ? 4 : 2; t.needsUpdate = true; L.tAt.value = t;
-}
+export const tiles = {}; let asked = null, stacked = null; const aniso = () => LITE.on === 1 ? 4 : 8;
+// color pictures of the road, and for the full picture the slopes of each surface too
+export const loadTiles = () => asked ||= (async () => {
+  const lite = LITE.on, ks = Object.keys(ROAD), [ims, nms] = await Promise.all([Promise.all(ks.map(k => img(BASE + 'road-' + k + (lite ? '-l' : '') + '.webp'))), Promise.all(lite ? [] : ks.map(k => img(BASE + 'road-' + k + '-n.webp'))), loadStack()]);
+  const tx = (im, srgb) => { const t = new T.Texture(im); if (srgb) t.colorSpace = T.SRGBColorSpace; t.wrapT = t.wrapS = T.RepeatWrapping; t.anisotropy = aniso(); t.needsUpdate = true; return t; }; ims.forEach((im, i) => { tiles[ks[i]] = { c: tx(im, 1), n: nms[i] ? tx(nms[i]) : null }; });
+})();
+// the stack of small material tiles everything else wears
+export const loadStack = () => stacked ||= (async () => {
+  const lite = LITE.on, [A, B] = await Promise.all([img(BASE + 'stack.webp'), lite ? null : img(BASE + 'stack-n.webp')]);
+  const S = 512, n = LN.length, ch = lite ? 2 : 4, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d', { willReadFrequently: true }), d = new Uint8Array(S * S * ch * n), px = (im, l) => { x.drawImage(im, -(l % 4) * S, -Math.floor(l / 4) * S); return x.getImageData(0, 0, S, S).data; };
+  for (let l = 0; l < n; l++) { const a = px(A, l).slice(), b = B && px(B, l); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const o = (l * S * S + (S - 1 - j) * S + i) * ch, q = (j * S + i) * 4; if (lite) { d[o] = a[q + 2]; d[o + 1] = a[q + 1]; } else { d[o] = a[q]; d[o + 1] = a[q + 1]; d[o + 2] = b[q]; d[o + 3] = b[q + 1]; } } if (l % 4 === 3) await new Promise(r => setTimeout(r, 0)); }
+  const t = new T.DataArrayTexture(d, S, S, n); t.format = lite ? T.RGFormat : T.RGBAFormat; t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = lite === 1 ? 2 : lite ? 4 : 8; t.needsUpdate = true; L.tAt.value = t;
+})();
 // ---------------------------------------------------------------- one sun shadow for everything that stands still
 export function sunShadow(r, scene, pts, casters) {
   const S = LITE.on > 1 ? 4096 : 2048, cam = new T.OrthographicCamera(), up = new V3(0, 1, 0), rot = new T.Matrix4().lookAt(SUNV, new V3(), up), inv = rot.clone().invert(), lo = new V3(1e9, 1e9, 1e9), hi = new V3(-1e9, -1e9, -1e9), v = new V3(); for (const p of pts) { v.set(...p).applyMatrix4(inv); lo.min(v); hi.max(v); }
